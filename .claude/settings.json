@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "echo '📚 Reading project documentation...' && cat docs/reference/INDEX.md | head -100"
+      }
+    ],
+    "PreCommit": [
+      {
+        "type": "command",
+        "command": "echo '📝 Remember to update docs/changelog/ and docs/reference/INDEX.md if needed'"
+      }
+    ]
+  },
+  "instructions": {
+    "sessionStart": "IMPORTANT: Before doing any work, read docs/reference/INDEX.md to understand where code is located. This saves tokens and ensures accurate changes."
+  }
+}
