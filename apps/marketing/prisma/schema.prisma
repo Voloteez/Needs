@@ -1,0 +1,151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  name         String?
+  passwordHash String?
+  properties   Property[]
+  settings     UserSettings?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model UserSettings {
+  id                 String  @id @default(cuid())
+  userId             String  @unique
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailNotifications Boolean @default(true)
+  escalationAlerts   Boolean @default(true)
+  timezone           String  @default("UTC")
+  language           String  @default("en")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Property {
+  id                    String          @id @default(cuid())
+  name                  String
+  description           String?
+  amenities             String[]        @default([])
+  propertyType          String?
+  location              String?
+  userId                String
+  user                  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledge             KnowledgeItem[]
+  conversations         Conversation[]
+  escalations           Escalation[]
+  knowledgeGaps         KnowledgeGap[]
+  knowledgeCompleteness Float           @default(0)
+  isActive              Boolean         @default(false)
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  // Property details (from Airbnb import or manual entry)
+  slug                  String?         @unique
+  coverImage            String?
+  images                Json            @default("[]")
+  bedrooms              Int?
+  bathrooms             Int?
+  maxGuests             Int?
+  checkInTime           String?
+  checkOutTime          String?
+  address               Json?
+
+  // Digital Guide data (stored as JSON for flexibility)
+  guide                 Json?
+
+  @@index([userId])
+}
+
+model KnowledgeItem {
+  id         String    @id @default(cuid())
+  propertyId String
+  property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  category   String    // critical, amenity, local, house_rules, other
+  question   String    @db.Text
+  answer     String?   @db.Text
+  isRequired Boolean   @default(false)
+  source     String    @default("ai_generated") // ai_generated, host_added, escalation
+  timesUsed  Int       @default(0)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([propertyId])
+  @@index([category])
+}
+
+model Conversation {
+  id          String       @id @default(cuid())
+  propertyId  String
+  property    Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  guestName   String?
+  messages    Message[]
+  escalations Escalation[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([propertyId])
+}
+
+model Message {
+  id              String       @id @default(cuid())
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role            String
+  content         String       @db.Text
+  confidenceScore Float?
+  escalation      Escalation?
+  createdAt       DateTime     @default(now())
+
+  @@index([conversationId])
+}
+
+model Escalation {
+  id              String       @id @default(cuid())
+  propertyId      String
+  property        Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId       String       @unique
+  message         Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  type            String       // LOW_CONFIDENCE, EMERGENCY, HOST_REQUEST, COMPLAINT
+  reason          String
+  triggerText     String?      @db.Text
+  confidenceScore Float?
+
+  status          String       @default("OPEN") // OPEN, IN_PROGRESS, RESOLVED, DISMISSED
+  resolvedAt      DateTime?
+  resolution      String?      @db.Text
+
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([propertyId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model KnowledgeGap {
+  id          String   @id @default(cuid())
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  question    String   @db.Text
+  frequency   Int      @default(1)
+  lastAskedAt DateTime
+  status      String   @default("OPEN") // OPEN, ADDRESSED, DISMISSED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([propertyId])
+  @@index([status])
+}
