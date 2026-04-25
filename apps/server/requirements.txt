@@ -1,0 +1,55 @@
+# ===========================================
+# NEEDS BACKEND DEPENDENCIES
+# ===========================================
+
+# Web Framework
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.9
+
+# Database
+sqlalchemy>=2.0.36
+alembic>=1.14.0
+psycopg2-binary>=2.9.10
+asyncpg>=0.30.0
+greenlet>=3.0.0
+pgvector>=0.2.5
+
+# Redis
+redis>=5.2.0
+
+# Authentication & Security
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+bcrypt>=4.1.0
+cryptography>=44.0.0
+httpx>=0.28.0
+
+# Validation
+pydantic>=2.10.0
+pydantic-settings>=2.6.0
+email-validator>=2.2.0
+
+# AI Services
+anthropic>=0.40.0
+# google-generativeai>=0.8.0
+# huggingface-hub>=0.26.0
+
+# Web Scraping (Airbnb import)
+curl_cffi>=0.7.0
+beautifulsoup4>=4.12.0
+
+# Utilities
+python-dotenv>=1.0.1
+structlog>=24.4.0
+
+# Testing
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
+pytest-cov>=6.0.0
+aiosqlite>=0.20.0
+httpx>=0.28.0
+
+# Development
+ruff>=0.8.0
+mypy>=1.13.0
