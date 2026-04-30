@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Bot Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 800px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.loading {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            flex: 1;
+            min-width: 150px;
+            padding: 15px 25px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .btn-record {
+            background: #ff4757;
+            color: white;
+        }
+        
+        .btn-record:hover:not(:disabled) {
+            background: #ff3742;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 71, 87, 0.4);
+        }
+        
+        .btn-record.recording {
+            background: #ff3742;
+            animation: pulse 1.5s infinite;
+        }
+        
+        .btn-stop {
+            background: #747d8c;
+            color: white;
+        }
+        
+        .btn-stop:hover:not(:disabled) {
+            background: #57606f;
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .conversation {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        
+        .message {
+            margin-bottom: 20px;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .message.user {
+            text-align: right;
+        }
+        
+        .message.user .bubble {
+            background: #667eea;
+            color: white;
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 18px 18px 4px 18px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        
+        .message.bot .bubble {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            display: inline-block;
+            padding: 12px 18px;
+            border-radius: 18px 18px 18px 4px;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        
+        .message-label {
+            font-size: 12px;
+            color: #999;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        .message-meta {
+            font-size: 11px;
+            color: #999;
+            margin-top: 5px;
+            font-style: italic;
+        }
+        
+        .audio-controls {
+            margin-top: 10px;
+        }
+        
+        audio {
+            width: 100%;
+            margin-top: 5px;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Voice Bot Demo</h1>
+        <p class="subtitle">Test the voice conversation system</p>
+        
+        <div id="status" class="status loading">Checking connection...</div>
+        
+        <div class="input-group">
+            <label for="propertyId">Property ID (optional):</label>
+            <input type="text" id="propertyId" placeholder="Leave empty to use first available">
+        </div>
+        
+        <div class="controls">
+            <button id="recordBtn" class="btn-record" onclick="startRecording()">
+                🎤 Start Recording
+            </button>
+            <button id="stopBtn" class="btn-stop" onclick="stopRecording()" disabled>
+                ⏹ Stop
+            </button>
+        </div>
+        
+        <div class="conversation" id="conversation"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5002';
+        let mediaRecorder;
+        let audioChunks = [];
+        let isRecording = false;
+        
+        // Check API connection on load
+        async function checkConnection() {
+            const statusEl = document.getElementById('status');
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                
+                if (data.status === 'ok') {
+                    statusEl.className = 'status connected';
+                    statusEl.innerHTML = `✓ Connected | STT: ${data.stt_languages.join(', ')} | AI: ${data.ai_provider || 'Disabled'}`;
+                } else {
+                    throw new Error('API not ready');
+                }
+            } catch (error) {
+                statusEl.className = 'status error';
+                statusEl.innerHTML = `✗ Cannot connect to API at ${API_URL}<br>Make sure the voice conversation API is running:<br><code>cd system/voice-bot && python voice_conversation_api.py</code>`;
+            }
+        }
+        
+    async function startRecording() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ 
+                audio: {
+                    sampleRate: 24000,  // Match Kyutai's expected sample rate
+                    channelCount: 1,
+                    echoCancellation: true,
+                    noiseSuppression: true
+                } 
+            });
+            
+            // Use WAV format if available, fallback to default
+            const options = { mimeType: 'audio/webm;codecs=opus' };
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                options.mimeType = 'audio/webm';
+            }
+            if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                delete options.mimeType;  // Use browser default
+            }
+            
+            mediaRecorder = new MediaRecorder(stream, options);
+            audioChunks = [];
+            
+            mediaRecorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    audioChunks.push(event.data);
+                }
+            };
+            
+            mediaRecorder.onstop = async () => {
+                // Convert to WAV format for the API
+                const audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+                await sendAudio(audioBlob);
+                stream.getTracks().forEach(track => track.stop());
+            };
+            
+            mediaRecorder.start();
+            isRecording = true;
+            
+            document.getElementById('recordBtn').disabled = true;
+            document.getElementById('recordBtn').classList.add('recording');
+            document.getElementById('stopBtn').disabled = false;
+            
+            addMessage('user', '🎤 Recording... Speak now!', '');
+        } catch (error) {
+            alert('Error accessing microphone: ' + error.message);
+        }
+    }
+        
+        function stopRecording() {
+            if (mediaRecorder && isRecording) {
+                mediaRecorder.stop();
+                isRecording = false;
+                
+                document.getElementById('recordBtn').disabled = false;
+                document.getElementById('recordBtn').classList.remove('recording');
+                document.getElementById('stopBtn').disabled = true;
+            }
+        }
+        
+    async function sendAudio(audioBlob) {
+        const propertyId = document.getElementById('propertyId').value.trim();
+        
+        // Update user message
+        const conversationEl = document.getElementById('conversation');
+        const lastMessage = conversationEl.lastElementChild;
+        if (lastMessage && lastMessage.textContent.includes('Recording...')) {
+            lastMessage.remove();
+        }
+        
+        addMessage('user', '🎤 Your question (processing...)', '', true);
+        
+        try {
+            // Use the blob's actual MIME type, not force WAV
+            const fileName = audioBlob.type.includes('webm') ? 'recording.webm' : 
+                           audioBlob.type.includes('ogg') ? 'recording.ogg' : 
+                           'recording.wav';
+            
+            const formData = new FormData();
+            formData.append('audio', audioBlob, fileName);
+                if (propertyId) {
+                    formData.append('property_id', propertyId);
+                }
+                formData.append('language', 'en');
+                
+                const response = await fetch(`${API_URL}/conversation-json`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                
+                // Update user message with transcribed text
+                updateLastMessage('user', result.transcribed_text || 'Your question');
+                
+                // Add bot response
+                const audioBase64 = result.response_audio_base64;
+                const audioUrl = `data:audio/wav;base64,${audioBase64}`;
+                
+                addMessage('bot', result.response_text, audioUrl, false, {
+                    confidence: result.confidence,
+                    source: result.source
+                });
+                
+                // Auto-play response
+                const audio = new Audio(audioUrl);
+                audio.play().catch(err => console.log('Auto-play blocked:', err));
+                
+            } catch (error) {
+                updateLastMessage('user', 'Error: ' + error.message);
+                // Try to get more error details from response
+                let errorDetails = error.message;
+                if (error.response) {
+                    error.response.json().then(data => {
+                        errorDetails = data.error || error.message;
+                        if (data.details) {
+                            errorDetails += '\n' + data.details;
+                        }
+                        addMessage('bot', `❌ Error: ${errorDetails}`, '');
+                    }).catch(() => {
+                        addMessage('bot', `❌ Error: ${error.message}`, '');
+                    });
+                } else {
+                    addMessage('bot', `❌ Error: ${errorDetails}`, '');
+                }
+            }
+        }
+        
+        function addMessage(sender, text, audioUrl = '', isLoading = false, meta = {}) {
+            const conversationEl = document.getElementById('conversation');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}`;
+            
+            let metaHtml = '';
+            if (meta.confidence !== undefined) {
+                metaHtml += `<div class="message-meta">Confidence: ${(meta.confidence * 100).toFixed(0)}% | Source: ${meta.source}</div>`;
+            }
+            
+            let audioHtml = '';
+            if (audioUrl) {
+                audioHtml = `
+                    <div class="audio-controls">
+                        <audio controls src="${audioUrl}"></audio>
+                    </div>
+                `;
+            }
+            
+            const loadingSpinner = isLoading ? '<span class="loading-spinner"></span>' : '';
+            
+            messageDiv.innerHTML = `
+                <div class="message-label">${sender === 'user' ? '👤 You' : '🤖 Bot'}</div>
+                <div class="bubble">${loadingSpinner} ${text}</div>
+                ${audioHtml}
+                ${metaHtml}
+            `;
+            
+            conversationEl.appendChild(messageDiv);
+            conversationEl.scrollTop = conversationEl.scrollHeight;
+        }
+        
+        function updateLastMessage(sender, newText) {
+            const conversationEl = document.getElementById('conversation');
+            const lastMessage = conversationEl.lastElementChild;
+            if (lastMessage && lastMessage.classList.contains(sender)) {
+                const bubble = lastMessage.querySelector('.bubble');
+                if (bubble) {
+                    bubble.innerHTML = newText;
+                }
+            }
+        }
+        
+        // Check connection on load
+        checkConnection();
+        
+        // Allow Enter key to submit property ID (for future use)
+        document.getElementById('propertyId').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !isRecording) {
+                startRecording();
+            }
+        });
+    </script>
+</body>
+</html>
+
