@@ -1,0 +1,42 @@
+# Voice AI Requirements
+
+# Kyutai TTS & STT (RECOMMENDED - Ultra-low latency, real-time streaming)
+# Best for: English/French (2 languages, 220ms latency)
+moshi>=0.2.11  # Kyutai's official Python package for TTS/STT
+torch>=2.0.0  # PyTorch (required by moshi)
+sphn>=0.1.0  # Audio processing library
+librosa>=0.10.0  # Audio analysis (for STT)
+soundfile>=0.12.0  # Audio file I/O (for STT)
+julius>=0.2.7  # Audio resampling (for STT)
+# Alternative: Use Rust server (see KYUTAI_SETUP.md)
+# Or clone repo: git clone https://github.com/kyutai-labs/delayed-streams-modeling.git
+
+# XTTS-v2 (Best free multi-language option - 17 languages)
+# Best for: Spanish, German, Italian, Portuguese, Polish, Turkish, Russian, Dutch, Czech, Arabic, Chinese, Japanese, Hungarian, Korean, Hindi
+coqui-tts>=0.27.0  # Community-maintained Coqui TTS (supports Python 3.9-3.13)
+# Note: PyTorch is automatically included as a dependency
+
+# Alternative Free Option
+# piper-tts>=1.0.0  # Alternative free option
+
+# Cloud Options (optional, install as needed)
+openai>=1.0.0  # For OpenAI TTS
+google-cloud-texttospeech>=2.14.0  # For Google TTS
+azure-cognitiveservices-speech>=1.32.0  # For Azure TTS
+requests>=2.31.0  # For API calls
+
+# Audio processing
+pydub>=0.25.1  # For audio format conversion
+soundfile>=0.12.0  # For audio file handling
+sounddevice>=0.5.0  # For microphone recording (demo)
+flask>=2.3.0  # For voice API server
+flask-cors>=4.0.0  # For CORS support
+numpy>=1.26.0  # For audio array operations
+
+# AI Integration (optional - for AI fallback in voice conversations)
+google-generativeai>=0.3.0  # For Gemini API (optional)
+requests>=2.31.0  # For API calls
+
+# Environment variable management
+python-dotenv>=1.0.0  # For loading .env files
+
