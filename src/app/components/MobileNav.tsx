@@ -1,0 +1,78 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+
+interface MobileNavProps {
+  currentPath?: string;
+}
+
+export default function MobileNav({ currentPath = "/" }: MobileNavProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const toggleMenu = () => {
+    setIsOpen(!isOpen);
+  };
+
+  const closeMenu = () => {
+    setIsOpen(false);
+  };
+
+  return (
+    <>
+      {/* Hamburger Button */}
+      <button
+        className={`mobile-menu-btn ${isOpen ? "active" : ""}`}
+        onClick={toggleMenu}
+        aria-label="Toggle menu"
+        aria-expanded={isOpen}
+      >
+        <span className="hamburger-line"></span>
+        <span className="hamburger-line"></span>
+        <span className="hamburger-line"></span>
+      </button>
+
+      {/* Mobile Menu Overlay */}
+      <div className={`mobile-menu-overlay ${isOpen ? "active" : ""}`} onClick={closeMenu}></div>
+
+      {/* Mobile Menu */}
+      <div className={`mobile-menu ${isOpen ? "active" : ""}`}>
+        <Link
+          href="/"
+          className={`mobile-menu-link ${currentPath === "/" ? "active" : ""}`}
+          onClick={closeMenu}
+        >
+          Home
+        </Link>
+        <Link
+          href="/product"
+          className={`mobile-menu-link ${currentPath === "/product" ? "active" : ""}`}
+          onClick={closeMenu}
+        >
+          Product
+        </Link>
+        <Link
+          href="/blog"
+          className={`mobile-menu-link ${currentPath === "/blog" ? "active" : ""}`}
+          onClick={closeMenu}
+        >
+          Blog
+        </Link>
+        <a
+          href="http://localhost:5173"
+          className="mobile-menu-btn-login"
+          onClick={closeMenu}
+        >
+          Login
+        </a>
+        <a
+          href="http://localhost:5173"
+          className="mobile-menu-btn-contact"
+          onClick={closeMenu}
+        >
+          Join Beta
+        </a>
+      </div>
+    </>
+  );
+}
