@@ -1,171 +1,532 @@
-# Voice Bot System - Complete AI Voice Conversation System
+# Needs — AI Property Concierge for Vacation Rentals
 
-A complete voice conversation system with Speech-to-Text (STT), intelligent chatbot (knowledge base + AI fallback), and Text-to-Speech (TTS) capabilities.
+**Automate guest communication. Answer questions 24/7. Stop repeating yourself.**
 
-## Features
+Needs is an AI-powered concierge platform for vacation rental hosts. Guests get instant, accurate answers about their stay — WiFi passwords, check-in procedures, local recommendations, house rules — while hosts reclaim hours of their week.
 
-- **Multi-language STT**: Real-time speech transcription using Kyutai STT
-- **Smart Chatbot**: Answers questions from knowledge base with AI fallback (Gemini/Llama)
-- **Multi-language TTS**: Supports 17+ languages with smart routing (Kyutai, XTTS-v2, Piper)
-- **Lazy Loading**: Models load on-demand to minimize memory usage
-- **REST API**: Flask-based API for easy integration
-- **Web Demo**: HTML/React demo interface for testing
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js&logoColor=white)
+![React](https://img.shields.io/badge/React-18-blue?logo=react&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-green?logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue?logo=postgresql&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue?logo=typescript&logoColor=white)
+![Gemini](https://img.shields.io/badge/Powered%20by-Google%20Gemini-4285F4?logo=google&logoColor=white)
 
-## Quick Start
+---
 
-### Installation
+## The Problem
 
-```bash
-# Install dependencies
-pip install -r requirements.txt
+Short-term rental hosts answer the same questions over and over:
 
-# Set up environment variables (create .env file)
-GEMINI_API_KEY=your_key_here  # Optional: For Gemini AI fallback
-HF_TOKEN=your_token_here      # Optional: For Llama AI fallback
+> *"What's the WiFi password?"*
+> *"Where do I park?"*
+> *"How does the coffee machine work?"*
+> *"Any restaurant recommendations nearby?"*
+> *"What time is check-out?"*
+
+This leads to **delayed responses**, **inconsistent information**, **frustrated guests**, and **avoidable negative reviews** — not because the property was bad, but because communication was slow.
+
+**The numbers:**
+- Average host spends **8-12 hours/week** on repetitive guest messaging
+- **67%** of negative reviews cite communication issues, not property quality
+- Guests expect responses within **15 minutes** — hosts can't always deliver
+
+## The Solution
+
+Needs creates a **property-specific knowledge base** from host-approved information, then uses AI to deliver instant, grounded responses to guest inquiries.
+
+```
+Host answers smart questions about their property (once, ~15 min)
+        ↓
+AI builds a comprehensive knowledge base
+        ↓
+Guest gets a personal concierge link
+        ↓
+Guest asks anything → AI responds in <3 seconds using ONLY approved info
+        ↓
+Can't answer? → Escalates to host with full context
 ```
 
-### Run the API Server
+**Zero hallucinations.** Every AI response is traceable to host-approved knowledge. When the AI doesn't know something, it says so.
 
-```bash
-python voice_conversation_api.py
-# Server runs on http://localhost:5002
-```
+---
 
-### Test with Web Demo
+## Key Features
 
-Open `demo.html` in your browser, or access via the React app at `/voice-bot`.
+### For Hosts
+
+| Feature | Description |
+|---------|-------------|
+| **Smart Onboarding** | AI-generated questions tailored to your property type. Answer once, never repeat. ~15 minutes to a fully working concierge. |
+| **Knowledge Base** | All property info stored, organized, and searchable. Update anytime — changes reflect instantly in guest responses. |
+| **Interactive Guide** | Auto-generated digital guidebook guests can browse. Beautiful, mobile-friendly, always up to date. |
+| **Airbnb Import** | Import property details directly from your Airbnb listing URL. No retyping. |
+| **Escalation System** | When the AI can't answer, it escalates to you with the full conversation context. Respond once, AI learns for next time. |
+| **Analytics Dashboard** | See what guests ask most, response accuracy, resolution rates, and engagement metrics. Know your guests better. |
+| **Multi-Property** | Manage unlimited properties from a single dashboard. Each gets its own knowledge base and concierge link. |
+| **Hospitable Sync** | Connect your Hospitable PMS via OAuth. Properties, reservations, and guest info sync automatically. |
+
+### For Guests
+
+| Feature | Description |
+|---------|-------------|
+| **AI Chat** | Ask anything about the property in natural language. Instant, accurate answers — 24/7, any timezone. |
+| **Digital Guide** | Browse a beautiful interactive guidebook with property info, house rules, appliance guides, and local tips. |
+| **Local Recommendations** | AI-powered suggestions for restaurants, activities, attractions, and hidden gems — personalized to trip context. |
+| **Multi-language** | Ask in any language, get answers in any language. The AI handles translation seamlessly. |
+| **No App Required** | Works in any browser. Guests just click a link — no downloads, no sign-ups. |
+
+---
 
 ## Architecture
 
 ```
-Audio Input (WebM/WAV)
-    ↓
-[STT] Speech-to-Text (Kyutai)
-    ↓
-[Chatbot] Knowledge Base + AI Fallback
-    ↓
-[TTS] Text-to-Speech (Smart Routing)
-    ↓
-Audio Output (WAV/MP3)
+┌─────────────────────────────────────────────────────────────┐
+│                        CLIENTS                               │
+│                                                              │
+│  ┌──────────────┐  ┌──────────────┐  ┌───────────────────┐  │
+│  │Host Dashboard │  │Guest Experience│  │  Marketing Site  │  │
+│  │  React + Vite │  │ React + Vite  │  │    Next.js 16    │  │
+│  │   :5500       │  │   :3001       │  │                  │  │
+│  └──────┬───────┘  └──────┬───────┘  └───────┬───────────┘  │
+│         │                  │                   │              │
+└─────────┼──────────────────┼───────────────────┼──────────────┘
+          │                  │                   │
+          ▼                  ▼                   ▼
+┌─────────────────────────────────────────────────────────────┐
+│                     BACKEND API                              │
+│                 Python FastAPI :8000                          │
+│                                                              │
+│  ┌─────────┐ ┌──────────┐ ┌────────┐ ┌──────────────────┐   │
+│  │  Auth   │ │Properties│ │  Chat  │ │   Knowledge      │   │
+│  │ Routes  │ │  Routes  │ │ Routes │ │    Routes         │   │
+│  └────┬────┘ └────┬─────┘ └───┬────┘ └────────┬─────────┘   │
+│       │           │           │                │             │
+│  ┌────▼───────────▼───────────▼────────────────▼──────────┐  │
+│  │                  Service Layer                          │  │
+│  └────┬───────────┬───────────┬────────────────┬──────────┘  │
+│       │           │           │                │             │
+└───────┼───────────┼───────────┼────────────────┼─────────────┘
+        │           │           │                │
+        ▼           ▼           ▼                ▼
+┌──────────┐ ┌──────────┐ ┌──────────┐  ┌──────────────────┐
+│PostgreSQL│ │  Redis   │ │  Gemini  │  │  Integrations    │
+│ pgvector │ │  Cache   │ │   AI     │  │ Hospitable       │
+│          │ │          │ │          │  │ Foursquare       │
+│          │ │          │ │          │  │ TripAdvisor      │
+│          │ │          │ │          │  │ Geoapify         │
+└──────────┘ └──────────┘ └──────────┘  │ Resend           │
+                                        │ Cloudflare R2    │
+                                        └──────────────────┘
 ```
 
-## Components
+### Monorepo Structure
 
-### Core Files
+```
+needs/
+├── apps/
+│   ├── marketing/          Next.js 16 — Landing page, auth, API routes
+│   ├── host-web/           React + Vite — Host dashboard (port 5500)
+│   ├── guest-web/          React + Vite — Guest experience (port 3001)
+│   └── server/             Python FastAPI — Backend API (port 8000)
+├── packages/
+│   └── shared/             Shared UI components, types, utilities
+├── docs/                   PRD, technical specs, prompt engineering
+├── prisma/                 Database schema & migrations
+└── docker-compose.yml      PostgreSQL 16 + Redis 7
+```
 
-- `voice_conversation.py` - Main conversation manager (STT → Chatbot → TTS)
-- `stt_provider.py` - Speech-to-Text provider (Kyutai STT)
-- `voice_provider.py` - Text-to-Speech providers (Kyutai, XTTS, Piper)
-- `voice_conversation_api.py` - Flask API server
-- `voice_api.py` - Simple TTS/STT API (without chatbot)
+### Tech Stack
 
-### Configuration
+| Layer | Technology | Why |
+|-------|-----------|-----|
+| **Marketing & Auth** | Next.js 16, Tailwind CSS, Prisma | SSR for SEO, server actions for auth |
+| **Host Dashboard** | React 18, Vite, Zustand, Tailwind | Fast HMR, lightweight state management |
+| **Guest Experience** | React 18, Vite, Tailwind | Mobile-first, fast load times |
+| **Backend API** | Python 3.11+, FastAPI, SQLAlchemy | Async-native, auto-docs, type-safe |
+| **Database** | PostgreSQL 16 + pgvector | Vector search for RAG, battle-tested |
+| **Cache** | Redis 7 | Session cache, rate limiting, pub/sub |
+| **AI Engine** | Google Gemini (primary) | Best price/performance for grounded QA |
+| **AI Fallback** | Llama via Hugging Face | Offline fallback, no vendor lock-in |
+| **PMS** | Hospitable API (OAuth 2.0) | Largest independent PMS for short-term rentals |
+| **Places** | Foursquare + TripAdvisor + Geoapify | Rich POI data, reviews, geocoding |
+| **Email** | Resend | Developer-friendly transactional email |
+| **Storage** | Cloudflare R2 | S3-compatible, no egress fees |
+| **Maps** | Leaflet + OpenStreetMap | Free, customizable, privacy-friendly |
 
-- `system_config.py` - Resource management, model cache, paths
-- `.env` - Environment variables (API keys)
+### How the AI Works (RAG Pipeline)
 
-### Documentation
+```
+1. Guest sends a message
+        ↓
+2. Message is embedded into a vector (Gemini embedding model)
+        ↓
+3. Vector similarity search against property knowledge base (pgvector)
+        ↓
+4. Top-K relevant knowledge items retrieved
+        ↓
+5. Gemini generates response using ONLY retrieved context
+        ↓
+6. Response validated for groundedness (no hallucination)
+        ↓
+7. If confidence < threshold → escalate to host
+        ↓
+8. Response delivered in <3 seconds
+```
 
-- `CRASH_ANALYSIS.md` - Analysis of memory issues and solutions
-- `MEMORY_OPTIMIZATION.md` - Lazy loading implementation details
-- `STT_ISSUES_ANALYSIS.md` - STT provider debugging guide
-- `DEBUG_FINDINGS.md` - Recent fixes and improvements
+---
 
-## Memory Optimization
+## API Reference
 
-The system uses **lazy loading** to minimize memory usage:
+### Authentication
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/v1/auth/register` | Create a new host account |
+| `POST` | `/v1/auth/login` | Login → JWT access + refresh tokens |
+| `POST` | `/v1/auth/refresh` | Refresh an expired access token |
+| `GET` | `/v1/auth/hospitable/connect` | Initiate Hospitable OAuth flow |
+| `GET` | `/v1/auth/hospitable/callback` | Handle OAuth callback |
 
-- **Startup**: ~100-200MB (just Python/PyTorch)
-- **First STT request**: +1GB (loads STT model)
-- **First TTS request**: +1-3GB (loads TTS provider)
+### Properties
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/v1/properties` | List all properties for authenticated host |
+| `POST` | `/v1/properties` | Create a new property |
+| `GET` | `/v1/properties/:id` | Get property details |
+| `PUT` | `/v1/properties/:id` | Update property info |
+| `DELETE` | `/v1/properties/:id` | Delete a property |
 
-Total memory usage: ~2-4GB when active (vs 5-7GB with eager loading)
+### Knowledge Base
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/v1/properties/:id/knowledge` | List knowledge items for a property |
+| `POST` | `/v1/properties/:id/knowledge` | Add a knowledge item |
+| `PUT` | `/v1/knowledge/:id` | Update a knowledge item |
+| `DELETE` | `/v1/knowledge/:id` | Remove a knowledge item |
 
-## Model Caching
+### Guest Chat
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/v1/guest/chat` | Send message → get AI response |
+| `GET` | `/v1/guest/conversations/:id` | Retrieve conversation history |
+| `WS` | `/v1/ws/chat` | Real-time chat via WebSocket |
 
-Models are cached in `system/.cache/models/` by default. To use an external drive:
+### Escalations
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/v1/escalations` | List all escalations |
+| `GET` | `/v1/escalations/:id` | Get escalation details |
+| `PUT` | `/v1/escalations/:id` | Resolve an escalation |
+
+### Analytics
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/v1/analytics/overview` | Dashboard summary metrics |
+| `GET` | `/v1/analytics/questions` | Most frequently asked questions |
+| `GET` | `/v1/analytics/satisfaction` | Guest satisfaction scores |
+
+### Settings
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/v1/settings` | Get user settings |
+| `PUT` | `/v1/settings` | Update user settings |
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Node.js** 18+ and **pnpm**
+- **Python** 3.11+
+- **Docker** and **Docker Compose**
+
+### 1. Clone
 
 ```bash
-export MODEL_CACHE_ROOT=D:\models
+git clone https://github.com/twentyseventhllc/Needs.git
+cd Needs
 ```
 
-## API Endpoints
-
-### POST `/conversation-json`
-Full conversation: STT → Chatbot → TTS
-
-**Request:**
-- `audio`: Audio file (WebM/WAV)
-- `language`: Language code (optional, default: "en")
-
-**Response:**
-```json
-{
-  "text": "Transcribed text",
-  "response": "Chatbot response",
-  "audio_url": "/audio/response.wav"
-}
-```
-
-### GET `/health`
-Health check endpoint
-
-### GET `/languages`
-Get supported languages
-
-## Troubleshooting
-
-### "INTERNAL SERVER ERROR"
-1. Check console output for `[DEBUG]` messages
-2. Verify audio format (should be WAV, mono, 24kHz)
-3. Check if models are loading correctly
-4. Ensure ffmpeg is installed for audio conversion
-
-### High Memory Usage
-- Models use lazy loading, but once loaded they stay in memory
-- Restart server to free memory
-- Use CPU-only mode (set in `system_config.py`)
-
-### Model Download Issues
-- First run downloads models (~5GB total)
-- Check internet connection
-- Verify HuggingFace cache directory has space
-- Models are cached after first download
-
-### Audio Transcription Fails
-- Ensure audio is not empty or too short
-- Check audio format is supported (WAV preferred)
-- Verify STT model loaded correctly
-- Check debug logs for shape/format issues
-
-## Development
-
-### Running Tests
+### 2. Start databases
 
 ```bash
-# Test STT directly
-python -c "from stt_provider import STTManager; stt = STTManager(); print(stt.transcribe('test.wav'))"
-
-# Test TTS directly
-python -c "from voice_provider import SmartVoiceManager; tts = SmartVoiceManager(); audio = tts.synthesize('Hello', language='en'); open('output.wav', 'wb').write(audio)"
+docker-compose up -d
 ```
 
-### Adding New TTS Providers
+This starts **PostgreSQL 16** (with pgvector) on port 5432 and **Redis 7** on port 6379.
 
-Extend `VoiceProvider` class in `voice_provider.py` and register in `SmartVoiceManager`.
+### 3. Configure environment
 
-### Adding New STT Providers
+```bash
+cp .env.example .env
+```
 
-Extend `STTProvider` class in `stt_provider.py` and update `STTManager`.
+Edit `.env` with your API keys. At minimum you need:
+- `DATABASE_URL` — pre-filled for Docker setup
+- `REDIS_URL` — pre-filled for Docker setup
+- `JWT_SECRET` — generate with `openssl rand -base64 32`
+- `ENCRYPTION_KEY` — generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+- `GEMINI_API_KEY` — get from [Google AI Studio](https://makersuite.google.com/app/apikey)
+
+### 4. Backend
+
+```bash
+cd apps/server
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+alembic upgrade head            # Run database migrations
+uvicorn main:app --reload --port 8000
+```
+
+API docs available at `http://localhost:8000/docs` (Swagger UI).
+
+### 5. Host Dashboard
+
+```bash
+cd apps/host-web
+pnpm install
+pnpm dev                        # → http://localhost:5500
+```
+
+### 6. Guest Experience
+
+```bash
+cd apps/guest-web
+pnpm install
+pnpm dev                        # → http://localhost:3001
+```
+
+### 7. Marketing Site
+
+```bash
+cd apps/marketing
+pnpm install
+pnpm dev
+```
+
+---
+
+## Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `REDIS_URL` | Yes | Redis connection string |
+| `JWT_SECRET` | Yes | Secret for JWT signing |
+| `ENCRYPTION_KEY` | Yes | Fernet key for encrypting sensitive data at rest |
+| `GEMINI_API_KEY` | Yes | Google Gemini API key for AI responses |
+| `HOSPITABLE_CLIENT_ID` | For PMS sync | Hospitable OAuth client ID |
+| `HOSPITABLE_CLIENT_SECRET` | For PMS sync | Hospitable OAuth client secret |
+| `HOSPITABLE_REDIRECT_URI` | For PMS sync | OAuth callback URL |
+| `FOURSQUARE_API_KEY` | For recommendations | Foursquare Places API |
+| `TRIPADVISOR_API_KEY` | For recommendations | TripAdvisor content API |
+| `GEOAPIFY_API_KEY` | For maps | Geocoding and map tiles |
+| `RESEND_API_KEY` | For email | Transactional email via Resend |
+| `R2_ACCOUNT_ID` | For uploads | Cloudflare account ID |
+| `R2_ACCESS_KEY_ID` | For uploads | R2 access key |
+| `R2_SECRET_ACCESS_KEY` | For uploads | R2 secret key |
+| `R2_BUCKET_NAME` | For uploads | R2 bucket name |
+
+---
+
+## Project Structure (Detailed)
+
+<details>
+<summary><strong>Backend — <code>apps/server/</code></strong></summary>
+
+```
+apps/server/
+├── main.py                 FastAPI app entry point
+├── config.py               Settings & env config
+├── deps.py                 Dependency injection (auth, db session)
+├── routes/
+│   ├── auth.py             Registration, login, JWT, OAuth
+│   ├── properties.py       Property CRUD
+│   ├── knowledge.py        Knowledge base management
+│   ├── chat.py             Guest chat & AI responses
+│   ├── guest.py            Guest-facing public endpoints
+│   ├── conversations.py    Conversation history
+│   ├── escalations.py      Escalation handling
+│   ├── analytics.py        Dashboard metrics
+│   ├── settings.py         User preferences
+│   ├── webhooks.py         Hospitable webhook receiver
+│   ├── ws.py               WebSocket for real-time chat
+│   └── health.py           Health check endpoint
+├── services/
+│   ├── auth.py             Auth business logic
+│   ├── property.py         Property business logic
+│   ├── knowledge.py        Knowledge CRUD + embeddings
+│   ├── chat.py             AI chat orchestration
+│   ├── escalation.py       Escalation logic
+│   └── guest.py            Guest session management
+├── models/                 SQLAlchemy ORM models
+├── schemas/                Pydantic request/response schemas
+├── integrations/
+│   ├── gemini/             Google Gemini AI client
+│   ├── hospitable/         Hospitable PMS (OAuth, properties, reservations)
+│   ├── foursquare/         Places search & details
+│   ├── tripadvisor/        Attractions & reviews
+│   ├── geoapify/           Geocoding & routing
+│   ├── r2/                 Cloudflare R2 file storage
+│   └── resend/             Email notifications
+├── core/
+│   ├── database.py         SQLAlchemy engine & session
+│   ├── security.py         JWT, password hashing, encryption
+│   └── exceptions.py       Custom exception handlers
+├── middleware/             CORS, rate limiting, request logging
+├── jobs/                   Background tasks
+└── alembic/               Database migrations
+```
+
+</details>
+
+<details>
+<summary><strong>Host Dashboard — <code>apps/host-web/</code></strong></summary>
+
+```
+apps/host-web/src/
+├── api/                    API client (axios + interceptors)
+├── components/
+│   ├── ui/                 Button, Input, Modal, Card, Badge, etc.
+│   ├── layout/             Header, Sidebar, PageLayout
+│   ├── dashboard/          Stats cards, activity feed, quick actions
+│   ├── property/           Property cards, detail views, forms
+│   ├── chat/               Message bubbles, conversation list
+│   └── escalations/        Escalation cards, resolution forms
+├── pages/
+│   ├── auth/               LoginPage, RegisterPage, OAuthCallbackPage
+│   ├── dashboard/          DashboardPage (overview)
+│   ├── properties/         PropertiesPage, PropertyDetailPage
+│   ├── escalations/        EscalationsPage
+│   ├── analytics/          AnalyticsPage
+│   ├── guides/             Guide editor & preview
+│   └── settings/           SettingsPage
+├── hooks/                  useAuth, useProperties, useChat, etc.
+├── stores/                 Zustand stores (auth, properties, UI)
+└── types/                  TypeScript type definitions
+```
+
+</details>
+
+<details>
+<summary><strong>Guest Experience — <code>apps/guest-web/</code></strong></summary>
+
+```
+apps/guest-web/src/
+├── api/                    API client
+├── components/             Guest-specific UI components
+└── pages/
+    ├── assistant/          AI chat interface
+    ├── chat/               Conversation view
+    ├── guide/              Interactive property guide
+    └── recommendations/    Local recommendations & map
+```
+
+</details>
+
+<details>
+<summary><strong>Shared Package — <code>packages/shared/</code></strong></summary>
+
+```
+packages/shared/src/
+├── index.ts                Main exports
+├── lib/utils.ts            cn(), formatDate(), formatCurrency()
+├── components/ui/          All shared UI components (Button, Card, Dialog, etc.)
+└── types/                  Shared TypeScript type definitions
+```
+
+Single source of truth for UI components and utilities. Both `host-web` and `guest-web` consume from here — no code duplication.
+
+</details>
+
+---
+
+## Security
+
+| Concern | Implementation |
+|---------|---------------|
+| **Tenant Isolation** | Every DB query scoped by `user_id`. Hosts never see each other's data. |
+| **Authentication** | JWT access tokens (15 min) + refresh tokens (7 days) |
+| **Encryption at Rest** | Fernet encryption for API keys, tokens, and sensitive fields |
+| **Grounded AI** | Responses use ONLY host-approved knowledge. No hallucination. |
+| **Input Validation** | Pydantic schemas on every API endpoint |
+| **CORS** | Strict origin whitelisting per environment |
+| **No Secrets in Prompts** | API keys and tokens never passed to LLMs |
+| **Rate Limiting** | Redis-backed rate limiting on all public endpoints |
+
+---
+
+## Business Model
+
+### Pricing
+
+**€19/property/month** — charged only when the property has been occupied during the billing period.
+
+- Empty property? No charge.
+- 10 properties but only 6 occupied? Pay for 6.
+- Pricing scales with your actual revenue, not your portfolio size.
+
+### Target Market
+
+European vacation rental hosts, starting with **France**:
+
+| City | Why |
+|------|-----|
+| Paris | Highest density of short-term rentals in Europe |
+| Lyon | Growing tourism, underserved by automation tools |
+| Nice | Year-round tourism, international guests |
+| Bordeaux | Wine tourism, high-end properties |
+| Chamonix | Seasonal peaks, complex property instructions |
+
+**Ideal customer:** Hosts managing 1–50 properties using Hospitable, Guesty, or similar PMS tools.
+
+---
+
+## Roadmap
+
+### Done
+- [x] Host onboarding wizard with smart questions
+- [x] Property knowledge base system
+- [x] AI chat with RAG (retrieval-augmented generation)
+- [x] Interactive digital guest guide
+- [x] Property management dashboard
+- [x] Escalation system with context forwarding
+- [x] Analytics dashboard (questions, accuracy, engagement)
+- [x] Airbnb listing import
+- [x] Hospitable OAuth integration
+- [x] Multi-property support
+- [x] Shared component library (packages/shared)
+
+### Next Up
+- [ ] Stripe billing integration (€19/property/month)
+- [ ] Real-time WebSocket chat
+- [ ] Email notifications for escalations
+- [ ] Deploy to production (Vercel + Railway/Fly.io)
+- [ ] Custom domain
+
+### Future
+- [ ] Multi-language knowledge base
+- [ ] Guesty PMS integration
+- [ ] Lodgify PMS integration
+- [ ] Mobile app (React Native)
+- [ ] Voice assistant for guests
+- [ ] Smart pricing recommendations
+- [ ] Guest satisfaction surveys
+- [ ] Automated review response drafts
+- [ ] WhatsApp integration
+- [ ] Booking.com / VRBO import
+
+---
+
+## Team
+
+Built by **TwentySeventhLLC** — a 3-person team building the future of hospitality automation.
+
+[@maxim_drd](https://x.com/maxim_drd)
+
+---
 
 ## License
 
-See individual component licenses in subdirectories.
-
-## Support
-
-For issues and questions, check the documentation files:
-- `CRASH_ANALYSIS.md` - Memory issues
-- `STT_ISSUES_ANALYSIS.md` - STT problems
-- `DEBUG_FINDINGS.md` - Recent fixes
-// update 45
+Proprietary. All rights reserved. &copy; 2026 TwentySeventhLLC.
