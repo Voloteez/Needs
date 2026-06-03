@@ -153,25 +153,88 @@ needs/
 | **Storage** | Cloudflare R2 | S3-compatible, no egress fees |
 | **Maps** | Leaflet + OpenStreetMap | Free, customizable, privacy-friendly |
 
-### How the AI Works (RAG Pipeline)
+### How the AI Works — Three-Tier Knowledge Retrieval
+
+The chat system uses a **three-tier retrieval pipeline** to find the best knowledge for each guest question. This isn't a simple keyword search — it combines full-text search, vector similarity, and LLM re-ranking.
 
 ```
-1. Guest sends a message
-        ↓
-2. Message is embedded into a vector (Gemini embedding model)
-        ↓
-3. Vector similarity search against property knowledge base (pgvector)
-        ↓
-4. Top-K relevant knowledge items retrieved
-        ↓
-5. Gemini generates response using ONLY retrieved context
-        ↓
-6. Response validated for groundedness (no hallucination)
-        ↓
-7. If confidence < threshold → escalate to host
-        ↓
-8. Response delivered in <3 seconds
+Guest: "Where can I park my car?"
+              ↓
+┌─────────────────────────────────────────────────────┐
+│  TIER 1: Full-Text Search (PostgreSQL TSVECTOR)     │
+│                                                      │
+│  - Weighted: question = 'A', answer = 'B'           │
+│  - Computed column with ts_rank scoring              │
+│  - Fast, catches exact keyword matches               │
+│  → Returns top 10 candidates                         │
+└──────────────────────┬──────────────────────────────┘
+                       ↓
+┌─────────────────────────────────────────────────────┐
+│  TIER 2: Vector Similarity (pgvector, 768-dim)      │
+│                                                      │
+│  - Guest message → Gemini embedding-001              │
+│  - Cosine similarity against knowledge embeddings    │
+│  - Catches semantic matches keyword search misses    │
+│  → Returns top 5 candidates, merged with Tier 1      │
+└──────────────────────┬──────────────────────────────┘
+                       ↓
+┌─────────────────────────────────────────────────────┐
+│  TIER 3: LLM Generation (Gemini 1.5 Flash)         │
+│                                                      │
+│  - System prompt enforces grounded-only responses    │
+│  - temperature=0.3, topP=0.8, topK=40               │
+│  - Only uses retrieved context — never hallucinates  │
+│  - If confidence < threshold → escalate to host      │
+│  → Response delivered in <3 seconds                  │
+└─────────────────────────────────────────────────────┘
 ```
+
+**Why three tiers?** Full-text search is fast but misses semantic meaning ("parking" vs "where to leave my vehicle"). Vector search catches meaning but is slower. Combining both with LLM re-ranking gives the best accuracy at speed.
+
+### Knowledge Item Schema
+
+Each knowledge item is a Q&A pair with search infrastructure:
+
+```python
+class KnowledgeItem:
+    id:              UUID          # Primary key
+    property_id:     UUID          # FK → properties (CASCADE delete)
+    question:        Text          # The question this answers
+    answer:          Text | None   # Host-provided answer (null = unanswered)
+    search_vector:   TSVECTOR      # Computed: weighted A (question) + B (answer)
+    embedding:       Vector(768)   # Gemini embedding-001 vector
+    category:        String(50)    # basics, amenities, location, rules, etc.
+    is_required:     Boolean       # Must be answered before going live
+    source:          String(50)    # ai_generated, host_manual, airbnb_import
+    confidence:      Float         # AI confidence in the answer (0-1)
+    times_served:    Integer       # How many times this was used in a response
+    last_served_at:  DateTime      # Last time it was retrieved
+```
+
+### Database Schema (18 Tables)
+
+```
+hosts                    Properties synced from Hospitable
+├── hospitable_tokens    OAuth tokens (Fernet-encrypted at rest)
+├── sessions             JWT sessions with refresh tokens
+├── properties           Vacation rental properties
+│   ├── knowledge_items  Q&A pairs with TSVECTOR + pgvector embeddings
+│   ├── knowledge_gaps   Questions the AI couldn't answer (auto-captured)
+│   ├── bookings         Reservation data from PMS
+│   ├── guest_sessions   Per-stay guest access (access code + expiry)
+│   │   ├── trip_preferences   Guest preferences for recommendations
+│   │   └── messages     Chat messages (guest + AI + host)
+│   ├── escalations      AI-to-host escalation with context
+│   ├── reviews          Post-stay reviews
+│   ├── recommendations  Cached local recommendations (Foursquare/TripAdvisor)
+│   ├── recommendation_cache  TTL-based cache for places API calls
+│   ├── billable_records Monthly billing snapshots
+│   └── emergency_incidents   Safety alerts
+├── sync_logs            PMS sync history (success/failure tracking)
+└── audit_logs           Immutable security audit trail (2-year retention)
+```
+
+All tables use **UUID primary keys**, **timezone-aware timestamps**, and **soft deletes** (`deleted_at`) where applicable. Every query is scoped by `host_id` for tenant isolation.
 
 ---
 
@@ -442,18 +505,150 @@ Single source of truth for UI components and utilities. Both `host-web` and `gue
 
 ---
 
-## Security
+## Security — Deep Dive
+
+### Authentication Flow
+
+```
+Host registers → bcrypt(password, rounds=12) → stored hash
+Host logs in   → verify hash → JWT issued (HS256, 24h expiry)
+                               + refresh token (7 days, stored in DB)
+Every request  → Authorization: Bearer <jwt>
+               → deps.get_current_host() extracts + validates
+               → returns Host model, scoped to their data
+```
+
+### Encryption
+
+```python
+# OAuth tokens encrypted at rest using AES-256 via Fernet
+from cryptography.fernet import Fernet
+
+# Encrypt before storing
+encrypted = fernet.encrypt(hospitable_access_token.encode())
+
+# Decrypt when needed for API calls
+decrypted = fernet.decrypt(encrypted).decode()
+```
+
+Fernet key is derived from `ENCRYPTION_KEY` env variable. If key is not a valid Fernet key, it's derived via SHA-256.
+
+### Tenant Isolation
+
+Every database query is scoped. This is enforced at the dependency injection level:
+
+```python
+# Every route gets the authenticated host via dependency injection
+@router.get("/properties")
+async def list_properties(
+    host: Annotated[Host, Depends(get_current_host)],  # ← enforced
+    db: AsyncSession = Depends(get_db)
+):
+    # Query is ALWAYS scoped by host_id
+    return await db.execute(
+        select(Property).where(Property.host_id == host.id)
+    )
+```
+
+### AI Safety — Grounded Responses
+
+```
+Gemini system prompt:
+├── "Only use information from the provided context"
+├── "If you don't have enough information, say so"
+├── "Never make up facts, URLs, phone numbers, or prices"
+├── temperature = 0.3 (low creativity, high consistency)
+└── Safety filters: BLOCK_MEDIUM_AND_ABOVE on all 4 harm categories
+```
 
 | Concern | Implementation |
 |---------|---------------|
-| **Tenant Isolation** | Every DB query scoped by `user_id`. Hosts never see each other's data. |
-| **Authentication** | JWT access tokens (15 min) + refresh tokens (7 days) |
-| **Encryption at Rest** | Fernet encryption for API keys, tokens, and sensitive fields |
-| **Grounded AI** | Responses use ONLY host-approved knowledge. No hallucination. |
-| **Input Validation** | Pydantic schemas on every API endpoint |
-| **CORS** | Strict origin whitelisting per environment |
-| **No Secrets in Prompts** | API keys and tokens never passed to LLMs |
-| **Rate Limiting** | Redis-backed rate limiting on all public endpoints |
+| **Tenant Isolation** | Every DB query scoped by `host_id` via dependency injection |
+| **Authentication** | JWT HS256 (24h) + refresh tokens (7d) + bcrypt(12 rounds) |
+| **Encryption at Rest** | AES-256 Fernet for OAuth tokens, API keys, sensitive fields |
+| **Grounded AI** | Responses use ONLY retrieved knowledge. temperature=0.3, safety filters on. |
+| **Input Validation** | Pydantic schemas on every endpoint. Strict TypeScript on frontend. |
+| **CORS** | Strict origin whitelist per environment |
+| **No Secrets in Prompts** | API keys, tokens, passwords never passed to LLMs |
+| **Rate Limiting** | Redis-backed sliding window on all public endpoints |
+| **Audit Trail** | Immutable `audit_logs` table — 2-year retention, never deleted |
+| **Soft Deletes** | Records are never hard-deleted — `deleted_at` timestamp for recoverability |
+
+---
+
+## Codebase
+
+| Component | Files | Lines |
+|-----------|-------|-------|
+| Backend (Python) | 108 | ~19,000 |
+| Host Dashboard (TypeScript/React) | 132 | — |
+| Guest Experience (TypeScript/React) | 82 | — |
+| Database migrations | 10 | — |
+| Shared package | 13 UI components | — |
+| Documentation | 10 spec docs + PRD | — |
+
+**18 database tables**, **12 API route modules**, **7 service classes**, **7 external integrations**, **10 Alembic migrations**.
+
+---
+
+## Data Flow — Guest Chat
+
+```
+┌──────────┐     POST /v1/guest/chat     ┌──────────────┐
+│  Guest   │ ──────────────────────────→ │   FastAPI     │
+│  Browser │                              │   Router      │
+└──────────┘                              └──────┬───────┘
+                                                 │
+                                         validate access_code
+                                         check session expiry
+                                                 │
+                                          ┌──────▼───────┐
+                                          │ ChatService   │
+                                          │               │
+                                          │ 1. Save msg   │
+                                          │ 2. Embed query│──→ Gemini embedding-001
+                                          │ 3. TSVECTOR   │──→ PostgreSQL full-text
+                                          │ 4. pgvector   │──→ PostgreSQL cosine sim
+                                          │ 5. Merge top-K│
+                                          │ 6. Build prompt│
+                                          │ 7. Generate   │──→ Gemini 1.5 Flash
+                                          │ 8. Validate   │
+                                          │ 9. Save resp  │
+                                          └──────┬───────┘
+                                                 │
+                                    confidence < threshold?
+                                          ├── YES → create Escalation
+                                          └── NO  → return response
+                                                 │
+┌──────────┐     JSON response            ┌──────▼───────┐
+│  Guest   │ ←────────────────────────── │   Response    │
+│  Browser │                              │   <3 seconds  │
+└──────────┘                              └──────────────┘
+```
+
+## Data Flow — Hospitable Sync
+
+```
+┌─────────────┐   OAuth 2.0    ┌──────────────┐
+│  Hospitable │ ←────────────→ │  Auth Route   │
+│  API        │                │  /hospitable/ │
+└──────┬──────┘                └──────┬───────┘
+       │                              │
+       │  access_token + refresh      │  Fernet-encrypt tokens
+       │  (encrypted at rest)         │  Store in hospitable_tokens
+       │                              │
+       ▼                              ▼
+┌─────────────┐                ┌──────────────┐
+│  Properties │  sync →        │ PropertySvc  │
+│  Listings   │ ─────────────→ │              │
+│  Bookings   │                │ Upsert props │
+│  Guests     │                │ Sync bookings│
+└─────────────┘                │ Create guest │
+                               │   sessions   │
+                               │ Log to       │
+                               │  sync_logs   │
+                               └──────────────┘
+```
 
 ---
 
